@@ -1,0 +1,26 @@
+name: "Test: good receipt passes"
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-good-receipt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Runseal
+        run: pip install runsealtech==0.5.0
+      - name: Produce a sealed run
+        run: |
+          printf 'print("accuracy:", 3 / 4)\n' > eval_prog.py
+          runseal run eval_prog.py --out receipt.json
+      - name: Verify the receipt with the Runseal Verify action
+        uses: ./
+        with:
+          receipt: receipt.json

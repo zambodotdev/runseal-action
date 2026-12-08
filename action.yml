@@ -1,0 +1,46 @@
+name: "Runseal Verify"
+description: "Verify Runseal AER-1 receipts in CI: fail the build on a tampered, incomplete or unverifiable eval run."
+author: "Brennan Zambo"
+branding:
+  icon: "shield"
+  color: "green"
+inputs:
+  receipt:
+    description: "Path to a receipt JSON file, or to a directory of receipt JSON files. Every receipt found is verified."
+    required: false
+    default: ""
+  pack:
+    description: "Path to a Runseal evidence pack JSON file, verified with runseal verify-pack."
+    required: false
+    default: ""
+  manifest:
+    description: "Path to a pre-registered run manifest JSON. With receipts, an evidence pack is built against the manifest so a missing or extra run fails. With a pack, the pack must embed this manifest."
+    required: false
+    default: ""
+  fail-on:
+    description: "When to fail the job. 'any' fails the job if any receipt or pack fails verification. 'never' reports the verdict without failing."
+    required: false
+    default: "any"
+outputs:
+  verdict:
+    description: "Overall verdict: PASS or FAIL."
+    value: ${{ steps.verify.outputs.verdict }}
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python 3.12
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - name: Install Runseal
+      shell: bash
+      run: python -m pip install runsealtech==0.5.0
+    - name: Verify receipts
+      id: verify
+      shell: bash
+      env:
+        RS_RECEIPT: ${{ inputs.receipt }}
+        RS_PACK: ${{ inputs.pack }}
+        RS_MANIFEST: ${{ inputs.manifest }}
+        RS_FAIL_ON: ${{ inputs.fail-on }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/verify.sh"

@@ -1,0 +1,44 @@
+name: "Test: tampered receipt fails"
+
+# This workflow is EXPECTED to fail. It seals a run, changes one byte of
+# the receipt, and the Runseal Verify action must fail the job. A red run
+# here is the action doing its job; a green run would be the bug.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-tampered-receipt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Runseal
+        run: pip install runsealtech==0.5.0
+      - name: Produce a sealed run
+        run: |
+          printf 'print("accuracy:", 3 / 4)\n' > eval_prog.py
+          runseal run eval_prog.py --out receipt.json
+      - name: Tamper one byte of the receipt
+        run: |
+          python3 - <<'PY'
+          import json
+
+          with open("receipt.json") as f:
+              doc = json.load(f)
+          cb = doc["canonical_bytes"]
+          i = len(cb) // 2
+          doc["canonical_bytes"] = cb[:i] + ("A" if cb[i] != "A" else "B") + cb[i + 1:]
+          with open("receipt.json", "w") as f:
+              json.dump(doc, f, indent=2)
+          print("tampered canonical_bytes at offset", i)
+          PY
+      - name: Verify the tampered receipt (must fail)
+        uses: ./
+        with:
+          receipt: receipt.json

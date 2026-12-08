@@ -1,0 +1,37 @@
+name: Verify eval receipts
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Runseal
+        run: pip install runsealtech==0.5.0
+      - name: Run the eval suite (produces receipts)
+        run: runseal run evals/score.py --out receipts/score-receipt.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eval-receipts
+          path: receipts/
+
+  verify:
+    needs: evals
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: eval-receipts
+          path: receipts
+      - name: Verify the eval receipts
+        uses: zambodotdev/runseal-action@v1
+        with:
+          receipt: receipts
