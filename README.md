@@ -33,7 +33,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install Runseal
-        run: pip install runsealtech==0.5.0
+        run: pip install runsealtech==0.5.5
       - name: Run the eval suite (produces receipts)
         run: runseal run evals/score.py --out receipts/score-receipt.json
       - uses: actions/upload-artifact@v4
@@ -86,7 +86,7 @@ At least one of `receipt` or `pack` is required.
 
 ## How verification works
 
-The action installs `runsealtech==0.5.0` and runs its verifier. Nothing is uploaded anywhere: the receipt carries its own proof (canonical bytes, field hashes, an Ed25519 signature and a transparency log anchor), and the verifier recomputes all of it locally. Change one byte of a receipt and the verdict is FAIL.
+The action installs `runsealtech==0.5.5` and runs its verifier. Nothing is uploaded anywhere: the receipt carries its own proof (canonical bytes, field hashes, an Ed25519 signature and a transparency log anchor), and the verifier recomputes all of it locally. Change one byte of a receipt and the verdict is FAIL.
 
 ## Links
 
