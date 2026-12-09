@@ -15,7 +15,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install Runseal
-        run: pip install runsealtech==0.5.5
+        run: pip install runsealtech==0.5.6
       - name: Run the eval suite (produces receipts)
         run: runseal run evals/score.py --out receipts/score-receipt.json
       - uses: actions/upload-artifact@v4
