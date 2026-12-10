@@ -63,6 +63,15 @@ if not rid and doc.get("payload"):
         rid = (payload.get("predicate") or {}).get("receipt_id")
     except Exception:
         pass
+rid = rid or "(unknown id)"
+if not isinstance(rid, str):
+    rid = str(rid)
+# Sanitize for the step summary table: strip all non-printable
+# characters (including newline and carriage return) so a crafted
+# id cannot inject a forged table row, and cap the length. A real
+# receipt id is a UUID (36 chars); 64 leaves headroom and bounds
+# any crafted value.
+rid = "".join(ch for ch in rid if ch.isprintable())[:64]
 print(rid or "(unknown id)")
 PY
 }
