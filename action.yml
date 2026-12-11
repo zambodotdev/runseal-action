@@ -34,7 +34,7 @@ runs:
         python-version: "3.12"
     - name: Install Runseal
       shell: bash
-      run: python -m pip install runsealtech==0.5.6
+      run: python -m pip install runsealtech==0.5.8
     - name: Verify receipts
       id: verify
       shell: bash
