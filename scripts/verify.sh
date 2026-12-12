@@ -9,13 +9,20 @@
 #
 # Every verdict lands in $GITHUB_STEP_SUMMARY as a table with the receipt
 # id and the verdict, and the overall verdict is written to $GITHUB_OUTPUT.
+# A receipt that verifies PASS and is also stored in the public registry
+# earns a proof section in the summary: the proof page link anyone can
+# open, and the badge markdown for it, the same pass-gated rule the proof
+# page itself uses. The registry lookup is best-effort only: it never
+# changes a verdict and never fails the job.
 set -u
 
 SUMMARY="${GITHUB_STEP_SUMMARY:-/dev/stdout}"
 OUTPUT_FILE="${GITHUB_OUTPUT:-/dev/null}"
 FAIL_ON="${RS_FAIL_ON:-any}"
+REGISTRY="${RS_REGISTRY:-https://runseal-registry.netlify.app}"
 CHECKS=0
 FAILURES=0
+PROOF_LINES=()
 
 case "$FAIL_ON" in
   any|never) ;;
@@ -76,15 +83,34 @@ print(rid or "(unknown id)")
 PY
 }
 
+proof_for() {
+  # $1 receipt id. If the id is stored in the public registry, print
+  # the proof page URL for it; otherwise print nothing. The id is
+  # restricted to the UUID alphabet before it goes anywhere near a
+  # URL, and the lookup is capped at 30 seconds: a slow or absent
+  # registry simply means no proof section, never a failed job.
+  local id="$1"
+  case "$id" in
+    *[!A-Za-z0-9-]*) return 0 ;;
+  esac
+  if curl -fsS --max-time 30 -o /dev/null "$REGISTRY/receipts/$id" 2>/dev/null; then
+    echo "https://runseal.tech/proof?r=$REGISTRY/receipts/$id"
+  fi
+}
+
 verify_one() {
   # $1 receipt file
-  local f="$1" id out rc
+  local f="$1" id out rc proof
   id="$(receipt_id "$f")"
   out="$(runseal verify "$f" 2>&1)"
   rc=$?
   echo "$out"
   if [ $rc -eq 0 ] && printf '%s' "$out" | grep -q "VERDICT: PASS"; then
     record "$f" "$id" "PASS"
+    proof="$(proof_for "$id")"
+    if [ -n "$proof" ]; then
+      PROOF_LINES+=("| \`$id\` | [Proof page]($proof) | \`[![Receipt verified](https://runseal.tech/assets/badge-receipt-verified.svg)]($proof)\` |")
+    fi
   else
     record "$f" "$id" "FAIL"
   fi
@@ -150,6 +176,18 @@ finish() {
   {
     echo ""
     echo "**Overall verdict: $verdict** ($CHECKS check(s), $FAILURES failure(s))"
+    if [ ${#PROOF_LINES[@]} -gt 0 ]; then
+      echo ""
+      echo "### Proof pages"
+      echo ""
+      echo "These receipts verified here and are stored in the public registry, so anyone can open the proof page and check them again. Storing, verifying and looking up receipts in the registry is free for everyone."
+      echo ""
+      echo "| Receipt ID | Proof | Badge markdown |"
+      echo "| --- | --- | --- |"
+      for line in "${PROOF_LINES[@]}"; do
+        echo "$line"
+      done
+    fi
   } >> "$SUMMARY"
   echo "verdict=$verdict" >> "$OUTPUT_FILE"
   if [ "$verdict" = "FAIL" ] && [ "$FAIL_ON" = "any" ]; then
