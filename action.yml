@@ -1,5 +1,5 @@
 name: "Runseal Verify"
-description: "Verify Runseal AER-1 receipts in CI: fail the build on a tampered, incomplete or unverifiable eval run."
+description: "Gate a merge on a verifiable receipt: verify a Runseal evidence pack in CI and fail the check on any FAIL, so a run that does not seal does not merge. Also verifies individual receipts and manifest bound packs."
 author: "Brennan Zambo"
 branding:
   icon: "shield"
@@ -34,7 +34,7 @@ runs:
         python-version: "3.12"
     - name: Install Runseal
       shell: bash
-      run: python -m pip install runsealtech==0.5.10
+      run: python -m pip install "runsealtech>=0.5.16"
     - name: Verify receipts
       id: verify
       shell: bash
@@ -43,4 +43,4 @@ runs:
         RS_PACK: ${{ inputs.pack }}
         RS_MANIFEST: ${{ inputs.manifest }}
         RS_FAIL_ON: ${{ inputs.fail-on }}
-      run: bash "$GITHUB_ACTION_PATH/scripts/verify.sh"
+      run: bash "$GITHUB_ACTION_PATH/scripts/verify-v2.sh"
