@@ -137,15 +137,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+      - name: Allow unprivileged namespaces for the sealed run
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Install system Python
+        run: sudo apt-get update && sudo apt-get install -y python3 python3-venv
       - name: Install Runseal
-        run: python -m pip install "runsealtech>=0.5.16"
+        run: python3 -m venv .venv && .venv/bin/python -m pip install "runsealtech>=0.5.16"
       - name: Run the eval suite (produces a receipt)
-        run: mkdir -p receipts && runseal run evals/score.py --grader evals/grade.py --out receipts/score-receipt.json
+        run: mkdir -p receipts && .venv/bin/runseal run evals/score.py --grader evals/grade.py --out receipts/score-receipt.json
       - name: Build the evidence pack from the receipt
-        run: runseal evidence-pack receipts/score-receipt.json --out evidence-pack.json
+        run: .venv/bin/runseal evidence-pack receipts/score-receipt.json --out evidence-pack.json
       - name: Upload the evidence pack
         uses: actions/upload-artifact@v4
         with:
