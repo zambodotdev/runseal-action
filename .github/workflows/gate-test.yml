@@ -30,8 +30,11 @@ jobs:
               pack = json.load(f)
           receipt = pack['receipts'][0]
           raw = base64.b64decode(receipt['canonical_bytes'])
-          assert raw.count(b'runseal-gate-47') == 1, raw.count(b'runseal-gate-47')
-          raw = raw.replace(b'runseal-gate-47', b'runseal-gate-48')
+          key = raw.find(b'stdout')
+          assert key != -1
+          pos = raw.find(b'runseal-gate-47', key)
+          assert pos != -1
+          raw = raw[:pos] + b'runseal-gate-48' + raw[pos + len(b'runseal-gate-47'):]
           receipt['canonical_bytes'] = base64.b64encode(raw).decode()
           with open('evidence-pack.json', 'w') as f:
               json.dump(pack, f)
