@@ -18,7 +18,7 @@ jobs:
       - name: Install Runseal
         run: python -m pip install "runsealtech>=0.5.16"
       - name: Run the eval suite (produces a receipt)
-        run: runseal run evals/score.py --grader evals/grade.py --out receipts/score-receipt.json
+        run: mkdir -p receipts && runseal run evals/score.py --grader evals/grade.py --out receipts/score-receipt.json
       - name: Build the evidence pack from the receipt
         run: runseal evidence-pack receipts/score-receipt.json --out evidence-pack.json
       - name: Tamper with the sealed stdout inside the pack
