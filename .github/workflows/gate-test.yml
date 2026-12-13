@@ -1,0 +1,63 @@
+name: Gate test
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  evals:
+    name: Run evals and build the evidence pack
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Allow unprivileged namespaces for the sealed run
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Install system Python
+        run: sudo apt-get update && sudo apt-get install -y python3 python3-venv
+      - name: Install Runseal
+        run: python3 -m venv .venv && .venv/bin/python -m pip install "runsealtech>=0.5.16"
+      - name: Run the eval suite (produces a receipt)
+        run: mkdir -p receipts && .venv/bin/runseal run evals/score.py --grader evals/grade.py --out receipts/score-receipt.json
+      - name: Build the evidence pack from the receipt
+        run: .venv/bin/runseal evidence-pack receipts/score-receipt.json --out evidence-pack.json
+      - name: Tamper with the sealed stdout inside the pack
+        run: |
+          python3 - <<'PY'
+          import base64, json
+          with open('evidence-pack.json') as f:
+              pack = json.load(f)
+          receipt = pack['receipts'][0]
+          raw = base64.b64decode(receipt['canonical_bytes'])
+          key = raw.find(b'stdout')
+          assert key != -1
+          pos = raw.find(b'runseal-gate-47', key)
+          assert pos != -1
+          raw = raw[:pos] + b'runseal-gate-48' + raw[pos + len(b'runseal-gate-47'):]
+          receipt['canonical_bytes'] = base64.b64encode(raw).decode()
+          with open('evidence-pack.json', 'w') as f:
+              json.dump(pack, f)
+          print('tampered: one character changed in the sealed stdout, nothing recalculated')
+          PY
+      - name: Upload the evidence pack
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidence-pack
+          path: evidence-pack.json
+
+  verify:
+    name: Verify the evidence pack
+    needs: evals
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the evidence pack
+        uses: actions/download-artifact@v4
+        with:
+          name: evidence-pack
+          path: .
+      - name: Verify the evidence pack and gate the merge
+        uses: zambodotdev/runseal-action@v2
+        with:
+          pack: evidence-pack.json
+          fail-on: any
